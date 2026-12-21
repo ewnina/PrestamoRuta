@@ -1,4 +1,5 @@
 import { createServerRunner } from "@aws-amplify/adapter-nextjs";
+import type { AmplifyServer } from "aws-amplify/adapter-core";
 import { fetchAuthSession } from "aws-amplify/auth/server";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
@@ -16,7 +17,7 @@ export interface SesionUsuario {
 }
 
 const operacionSesion = async (
-  contextSpec: Parameters<typeof fetchAuthSession>[0],
+  contextSpec: AmplifyServer.ContextSpec,
 ): Promise<SesionUsuario | null> => {
   try {
     const session = await fetchAuthSession(contextSpec);
@@ -40,7 +41,8 @@ export function obtenerSesion(
   });
 }
 
-export function obtenerSesionServidor(): Promise<SesionUsuario | null> {
+export async function obtenerSesionServidor(): Promise<SesionUsuario | null> {
+  await cookies();
   return runWithAmplifyServerContext({
     nextServerContext: { cookies },
     operation: operacionSesion,

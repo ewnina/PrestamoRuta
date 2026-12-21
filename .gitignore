@@ -43,3 +43,7 @@ next-env.d.ts
 # amplify
 amplify_outputs.json
 .amplify/
+
+# amplify
+amplify_outputs*
+.amplify/
