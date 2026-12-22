@@ -1,6 +1,6 @@
 import type { Rol } from "./amplify-server";
 
-export const RUTAS_CAJERO = ["/pagos", "/cobranza"];
+export const RUTAS_CAJERO = ["/pagos", "/cobranza", "/pendientes"];
 
 export function rutaPermitida(roles: Rol[], pathname: string): boolean {
   if (roles.includes("admin")) return true;

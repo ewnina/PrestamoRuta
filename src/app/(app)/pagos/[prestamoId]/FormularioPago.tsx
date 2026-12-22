@@ -10,6 +10,9 @@ import { formatearMonto, pesosACentavos } from "@/lib/formato";
 import { aplicarPagos } from "@/lib/negocio/aplicarPagos";
 import { generarCuotas } from "@/lib/negocio/generarCuotas";
 import { numeroDeRecibo, type DatosRecibo } from "@/lib/impresion/recibo";
+import { registrarPagoOffline } from "@/lib/offline/acciones";
+import { obtenerDb } from "@/lib/offline/db";
+import { alEncolarOperacion } from "@/lib/offline/gestorSync";
 import { hoyRD } from "@/lib/negocio/hoy";
 import { PagoInvalidoError, type CuotaNegocio, type PrestamoNegocio } from "@/lib/negocio/tipos";
 import { registrarPagoAction } from "../actions";
@@ -67,9 +70,22 @@ export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy, recib
     const operacion = idOperacion.current;
     setErrorServidor(null);
     iniciar(async () => {
-      const r = await registrarPagoAction({
-        prestamoId, fecha, montoCentavos: centavos, nota, idOperacion: operacion,
-      });
+      let r: { error?: string; pagoId?: string };
+      let pendienteSync = false;
+      try {
+        r = await registrarPagoAction({
+          prestamoId, fecha, montoCentavos: centavos, nota, idOperacion: operacion,
+        });
+      } catch {
+        // Sin conexión (o el servidor no respondió): se guarda en el outbox con la MISMA idOperacion,
+        // así que si el servidor sí lo había recibido, el reenvío no duplica el pago.
+        await registrarPagoOffline(obtenerDb(), {
+          prestamoId, fecha, monto: centavos, nota: notaPago || null, reparto: reparto,
+        }, operacion);
+        alEncolarOperacion();
+        pendienteSync = true;
+        r = {};
+      }
       if (r.error) {
         setErrorServidor(r.error);
         return;
@@ -86,12 +102,13 @@ export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy, recib
         saldoCapitalDespues: reparto.saldoCapitalDespues,
         interesPendienteDespues: reparto.interesPendienteDespues,
         nota: notaPago || null,
+        pendienteSincronizar: pendienteSync,
       });
       setConfirmando(false);
       setMonto("");
       setNota("");
-      mostrar("Pago registrado.", "success");
-      router.refresh();
+      mostrar(pendienteSync ? "Sin conexión: el pago quedó guardado y se enviará al sincronizar." : "Pago registrado.", pendienteSync ? "info" : "success");
+      if (!pendienteSync) router.refresh();
     });
   }
 

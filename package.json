@@ -44,6 +44,7 @@
     "esbuild-wasm": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "fake-indexeddb": "^6.2.9",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",

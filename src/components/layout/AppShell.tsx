@@ -6,7 +6,11 @@ import { useState, type ReactNode } from "react";
 import { signOut } from "aws-amplify/auth";
 import "@/lib/amplify-client";
 import { useReconectarImpresora } from "@/components/impresion/useImpresora";
+import { BarraEstado } from "@/components/offline/BarraEstado";
+import { ProveedorOffline } from "@/components/offline/ProveedorOffline";
 import { ToastProvider } from "@/components/ui/Toast";
+import { borrarDatosLocales } from "@/lib/offline/db";
+import { contarPendientes } from "@/lib/offline/gestorSync";
 import type { ItemNav } from "./navegacion";
 
 interface AppShellProps {
@@ -23,6 +27,17 @@ export function AppShell({ email, items, children }: AppShellProps) {
   useReconectarImpresora();
 
   async function cerrarSesion() {
+    const pendientes = await contarPendientes();
+    if (
+      pendientes > 0 &&
+      !window.confirm(
+        `Hay ${pendientes} operación(es) sin sincronizar. Si cierras sesión ahora se perderán. ¿Cerrar sesión de todos modos?`,
+      )
+    ) {
+      return;
+    }
+    // Los datos son de clientes reales: no deben quedar en el dispositivo tras cerrar sesión.
+    await borrarDatosLocales();
     await signOut();
     router.replace("/login");
     router.refresh();
@@ -30,6 +45,7 @@ export function AppShell({ email, items, children }: AppShellProps) {
 
   return (
     <ToastProvider>
+      <ProveedorOffline email={email}>
       <div className="flex min-h-screen">
         <aside
           className={`no-print fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar text-gray-200 transition-all md:static ${
@@ -82,7 +98,8 @@ export function AppShell({ email, items, children }: AppShellProps) {
               ☰
             </button>
             <div className="flex items-center gap-3 text-sm">
-              <span className="hidden sm:inline">{email}</span>
+              <BarraEstado />
+              <span className="hidden lg:inline">{email}</span>
               <button
                 type="button"
                 onClick={cerrarSesion}
@@ -100,6 +117,7 @@ export function AppShell({ email, items, children }: AppShellProps) {
           </footer>
         </div>
       </div>
+      </ProveedorOffline>
     </ToastProvider>
   );
 }

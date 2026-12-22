@@ -13,6 +13,7 @@ export const ITEMS_NAV: ItemNav[] = [
   { href: "/prestamos", etiqueta: "Préstamos", icono: "$" },
   { href: "/pagos", etiqueta: "Pagos", icono: "✓" },
   { href: "/cobranza", etiqueta: "Cobranza", icono: "!" },
+  { href: "/pendientes", etiqueta: "Pendientes", icono: "⟳" },
   { href: "/reportes", etiqueta: "Reportes", icono: "≡" },
   { href: "/configuracion", etiqueta: "Configuración", icono: "⚙" },
 ];
