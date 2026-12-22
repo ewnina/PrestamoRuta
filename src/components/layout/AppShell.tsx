@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { signOut } from "aws-amplify/auth";
 import "@/lib/amplify-client";
+import { useReconectarImpresora } from "@/components/impresion/useImpresora";
 import { ToastProvider } from "@/components/ui/Toast";
 import type { ItemNav } from "./navegacion";
 
@@ -19,6 +20,7 @@ export function AppShell({ email, items, children }: AppShellProps) {
   const router = useRouter();
   const [colapsado, setColapsado] = useState(false);
   const [menuMovil, setMenuMovil] = useState(false);
+  useReconectarImpresora();
 
   async function cerrarSesion() {
     await signOut();

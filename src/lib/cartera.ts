@@ -1,30 +1,11 @@
 import "server-only";
 import { clienteDatos } from "@/lib/amplify-data";
 import { resumir } from "@/lib/negocio/resumir";
-import type { CuotaNegocio, PrestamoNegocio, ResumenPrestamo } from "@/lib/negocio/tipos";
+import type { CuotaNegocio, PrestamoNegocio } from "@/lib/negocio/tipos";
 import { normalizarTexto } from "@/lib/clientes/validacion";
+import type { PagoCartera, PrestamoCartera } from "@/lib/cartera-tipos";
 
-export interface PrestamoCartera {
-  id: string;
-  numero: number | null;
-  clienteId: string;
-  clienteNombre: string;
-  prestamo: PrestamoNegocio;
-  cuotas: CuotaNegocio[];
-  pagos: PagoCartera[];
-  resumen: ResumenPrestamo;
-}
-
-export interface PagoCartera {
-  id: string;
-  fecha: string;
-  monto: number;
-  montoInteres: number;
-  montoCapital: number;
-  saldoCapitalDespues: number;
-  interesPendienteDespues: number;
-  nota: string | null;
-}
+export type { PagoCartera, PrestamoCartera } from "@/lib/cartera-tipos";
 
 async function recolectar<T>(
   pagina: (token?: string | null) => Promise<{ data: T[]; nextToken?: string | null; errors?: readonly unknown[] }>,
@@ -64,7 +45,7 @@ export async function cargarCartera(): Promise<PrestamoCartera[]> {
       c.models.Pago.list({
         selectionSet: [
           "id", "prestamoId", "fecha", "monto", "montoInteres", "montoCapital",
-          "saldoCapitalDespues", "interesPendienteDespues", "nota",
+          "saldoCapitalDespues", "interesPendienteDespues", "nota", "idOperacion",
         ],
         nextToken,
       }),
@@ -120,7 +101,7 @@ export async function cargarPrestamo(id: string): Promise<PrestamoCartera | null
     .map((x) => ({
       id: x.id, fecha: x.fecha, monto: x.monto, montoInteres: x.montoInteres, montoCapital: x.montoCapital,
       saldoCapitalDespues: x.saldoCapitalDespues, interesPendienteDespues: x.interesPendienteDespues,
-      nota: x.nota ?? null,
+      nota: x.nota ?? null, idOperacion: x.idOperacion,
     }))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
   return {

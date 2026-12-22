@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
+import { BotonRecibo } from "@/components/impresion/BotonRecibo";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { formatearMonto, pesosACentavos } from "@/lib/formato";
 import { aplicarPagos } from "@/lib/negocio/aplicarPagos";
 import { generarCuotas } from "@/lib/negocio/generarCuotas";
+import { numeroDeRecibo, type DatosRecibo } from "@/lib/impresion/recibo";
 import { hoyRD } from "@/lib/negocio/hoy";
 import { PagoInvalidoError, type CuotaNegocio, type PrestamoNegocio } from "@/lib/negocio/tipos";
 import { registrarPagoAction } from "../actions";
@@ -18,14 +20,16 @@ interface Props {
   cuotas: CuotaNegocio[];
   pagos: { id: string; fecha: string; monto: number }[];
   hoy: string;
+  reciboBase: Pick<DatosRecibo, "empresa" | "monedaSimbolo" | "clienteNombre" | "numeroPrestamo">;
 }
 
-export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy }: Props) {
+export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy, reciboBase }: Props) {
   const [fecha, setFecha] = useState(hoy);
   const [monto, setMonto] = useState("");
   const [nota, setNota] = useState("");
   const [confirmando, setConfirmando] = useState(false);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
+  const [registrado, setRegistrado] = useState<DatosRecibo | null>(null);
   const [pendiente, iniciar] = useTransition();
   const idOperacion = useRef<string | null>(null);
   const { mostrar } = useToast();
@@ -56,18 +60,33 @@ export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy }: Pro
   }, [centavos, fecha, prestamo, cuotas, pagos]);
 
   function confirmar() {
-    if (centavos === null) return;
+    if (centavos === null || !vista?.reparto) return;
+    const reparto = vista.reparto;
+    const notaPago = nota.trim();
     idOperacion.current ??= crypto.randomUUID();
+    const operacion = idOperacion.current;
     setErrorServidor(null);
     iniciar(async () => {
       const r = await registrarPagoAction({
-        prestamoId, fecha, montoCentavos: centavos, nota, idOperacion: idOperacion.current!,
+        prestamoId, fecha, montoCentavos: centavos, nota, idOperacion: operacion,
       });
       if (r.error) {
         setErrorServidor(r.error);
         return;
       }
       idOperacion.current = null;
+      // El recibo sale con el reparto calculado aquí; el servidor es la autoridad y usa el mismo módulo.
+      setRegistrado({
+        ...reciboBase,
+        numeroRecibo: numeroDeRecibo(operacion),
+        fecha,
+        monto: centavos,
+        montoInteres: reparto.montoInteres,
+        montoCapital: reparto.montoCapital,
+        saldoCapitalDespues: reparto.saldoCapitalDespues,
+        interesPendienteDespues: reparto.interesPendienteDespues,
+        nota: notaPago || null,
+      });
       setConfirmando(false);
       setMonto("");
       setNota("");
@@ -108,6 +127,13 @@ export function FormularioPago({ prestamoId, prestamo, cuotas, pagos, hoy }: Pro
           </dl>
         )}
       </div>
+
+      {registrado && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded border border-success bg-green-50 p-3 text-sm md:col-span-3">
+          <span>Pago registrado correctamente.</span>
+          <BotonRecibo datos={registrado} etiqueta="Imprimir recibo" />
+        </div>
+      )}
 
       <div className="md:col-span-3">
         <Button variante="success" disabled={!vista?.reparto} onClick={() => setConfirmando(true)}>

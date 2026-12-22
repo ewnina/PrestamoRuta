@@ -37,6 +37,14 @@ export default async function PrestamoDetallePage({ params }: { params: Promise<
             <Link href={`/pagos/${f.id}`} className={`${enlaceBoton} bg-success text-white hover:opacity-90`}>
               Registrar pago
             </Link>
+            <a
+              href={`/api/pagare?prestamoId=${encodeURIComponent(f.id)}`}
+              target="_blank"
+              rel="noopener"
+              className={`${enlaceBoton} border border-gray-400 bg-white hover:bg-gray-100`}
+            >
+              Imprimir pagaré
+            </a>
             <Link href={`/prestamos/${f.id}/editar`} className={`${enlaceBoton} border border-gray-400 bg-white hover:bg-gray-100`}>
               Editar
             </Link>

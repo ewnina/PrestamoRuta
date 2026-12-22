@@ -38,6 +38,7 @@
   ],
   "exclude": [
     "node_modules",
-    "amplify/functions/**/handler.ts"
+    "amplify/functions/**/handler.ts",
+    "src/app/sw.ts"
   ]
 }

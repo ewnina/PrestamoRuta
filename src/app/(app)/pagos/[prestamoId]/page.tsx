@@ -4,8 +4,12 @@ import { ContentHeader } from "@/components/layout/ContentHeader";
 import { ResumenCard } from "@/components/prestamos/ResumenCard";
 import { Card } from "@/components/ui/Card";
 import { Celda, Fila, Table } from "@/components/ui/Table";
+import { BotonImpresora } from "@/components/impresion/BotonImpresora";
+import { BotonRecibo } from "@/components/impresion/BotonRecibo";
 import { requerirSesion } from "@/lib/amplify-data";
 import { cargarPrestamo } from "@/lib/cartera";
+import { obtenerConfiguracion } from "@/lib/configuracion";
+import { numeroDeRecibo, type DatosRecibo } from "@/lib/impresion/recibo";
 import { formatearFecha, formatearMonto } from "@/lib/formato";
 import { hoyRD } from "@/lib/negocio/hoy";
 import { BotonActualizarCuotas } from "../../prestamos/[id]/AccionesPrestamo";
@@ -20,6 +24,24 @@ export default async function PagoPrestamoPage({ params }: { params: Promise<{ p
   const f = await cargarPrestamo(prestamoId);
   if (!f) notFound();
   const esAdmin = sesion.roles.includes("admin");
+  const config = await obtenerConfiguracion();
+  const reciboBase = {
+    empresa: { nombre: config.empresa, rnc: config.rnc, direccion: config.direccion, telefono: config.telefono },
+    monedaSimbolo: config.monedaSimbolo,
+    clienteNombre: f.clienteNombre,
+    numeroPrestamo: f.numero,
+  };
+  const reciboDe = (p: (typeof f.pagos)[number]): DatosRecibo => ({
+    ...reciboBase,
+    numeroRecibo: numeroDeRecibo(p.idOperacion),
+    fecha: p.fecha,
+    monto: p.monto,
+    montoInteres: p.montoInteres,
+    montoCapital: p.montoCapital,
+    saldoCapitalDespues: p.saldoCapitalDespues,
+    interesPendienteDespues: p.interesPendienteDespues,
+    nota: p.nota,
+  });
 
   return (
     <>
@@ -28,7 +50,12 @@ export default async function PagoPrestamoPage({ params }: { params: Promise<{ p
         migas={[{ etiqueta: "Pagos", href: "/pagos" }, { etiqueta: `Préstamo #${f.numero ?? "Pendiente"}` }]}
       />
 
-      <Card titulo={`Préstamo #${f.numero ?? "Pendiente"}`} acciones={<BotonActualizarCuotas prestamoId={f.id} />}>
+      <Card titulo={`Préstamo #${f.numero ?? "Pendiente"}`} acciones={
+          <>
+            <BotonImpresora />
+            <BotonActualizarCuotas prestamoId={f.id} />
+          </>
+        }>
         <ResumenCard resumen={f.resumen} />
       </Card>
 
@@ -40,6 +67,7 @@ export default async function PagoPrestamoPage({ params }: { params: Promise<{ p
             cuotas={f.cuotas}
             pagos={f.pagos.map((p) => ({ id: p.id, fecha: p.fecha, monto: p.monto }))}
             hoy={hoyRD()}
+            reciboBase={reciboBase}
           />
         </Card>
       )}
@@ -66,7 +94,10 @@ export default async function PagoPrestamoPage({ params }: { params: Promise<{ p
               <Celda className="text-right">{formatearMonto(p.saldoCapitalDespues)}</Celda>
               <Celda>{p.nota ?? ""}</Celda>
               <Celda className="text-right">
-                {esAdmin && <BotonEliminarPago prestamoId={f.id} pagoId={p.id} />}
+                <div className="flex justify-end gap-3">
+                  <BotonRecibo datos={reciboDe(p)} enlace />
+                  {esAdmin && <BotonEliminarPago prestamoId={f.id} pagoId={p.id} />}
+                </div>
               </Celda>
             </Fila>
           ))}
